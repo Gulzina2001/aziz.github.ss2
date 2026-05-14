@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Rocket Space Game</title>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  font-family: sans-serif;
+  color: white;
+  cursor: none;
+}
+
+.hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  font-size: 16px;
+}
+
+.space {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+}
+
+/* звёзды */
+.star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: white;
+  border-radius: 50%;
+}
+
+/* ракета */
+.rocket {
+  position: absolute;
+  width: 28px;
+  height: 60px;
+  border-radius: 50% 50% 40% 40%;
+  transform: translate(-50%, -50%);
+}
+
+/* пламя */
+.flame {
+  position: absolute;
+  width: 10px;
+  height: 18px;
+  background: orange;
+  border-radius: 50%;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* планета */
+.planet {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2ecc71, #145a32);
+  box-shadow: 0 0 30px rgba(0,255,120,0.5);
+}
+
+/* звезда (очки) */
+.coin {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: yellow;
+  border-radius: 50%;
+  box-shadow: 0 0 10px yellow;
+}
+
+/* пассажир */
+.passenger {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+}
+</style>
+</head>
+
+<body>
+
+<div class="hud">
+  Очки: <span id="score">0</span> |
+  Топливо: <span id="fuel">100</span> |
+  Ракета: <span id="rocketName">basic</span>
+</div>
+
+<div class="space"></div>
+
+<script>
+const space = document.querySelector(".space");
+
+const scoreEl = document.getElementById("score");
+const fuelEl = document.getElementById("fuel");
+const rocketNameEl = document.getElementById("rocketName");
+
+/* ===== РАКЕТЫ ===== */
+const rockets = [
+  { name: "basic", speed: 0.07, color: "white" },
+  { name: "fast", speed: 0.12, color: "red" },
+  { name: "heavy", speed: 0.04, color: "blue" }
+];
+
+let currentRocket = 0;
+
+/* ===== СОЗДАНИЕ РАКЕТЫ ===== */
+const rocket = document.createElement("div");
+rocket.className = "rocket";
+
+const flame = document.createElement("div");
+flame.className = "flame";
+rocket.appendChild(flame);
+
+space.appendChild(rocket);
+
+/* ===== ЗВЁЗДЫ ФОНА ===== */
+for (let i = 0; i < 150; i++) {
+  const s = document.createElement("div");
+  s.className = "star";
+  s.style.left = Math.random() * window.innerWidth + "px";
+  s.style.top = Math.random() * window.innerHeight + "px";
+  space.appendChild(s);
+}
+
+/* ===== ПЛАНЕТА ===== */
+const planet = document.createElement("div");
+planet.className = "planet";
+planet.style.left = "70%";
+planet.style.top = "60%";
+space.appendChild(planet);
+
+const planetPos = {
+  x: window.innerWidth * 0.7,
+  y: window.innerHeight * 0.6
+};
+
+/* ===== ЗВЁЗДЫ (ОЧКИ) ===== */
+let coins = [];
+
+function spawnCoin() {
+  const c = document.createElement("div");
+  c.className = "coin";
+  c.style.left = Math.random() * window.innerWidth + "px";
+  c.style.top = Math.random() * window.innerHeight + "px";
+  space.appendChild(c);
+  coins.push(c);
+}
+
+for (let i = 0; i < 6; i++) spawnCoin();
+
+/* ===== ПАССАЖИР ===== */
+const passenger = document.createElement("div");
+passenger.className = "passenger";
+passenger.style.display = "none";
+space.appendChild(passenger);
+
+let passengerOut = false;
+
+/* ===== ИГРОК ===== */
+let x = window.innerWidth / 2;
+let y = window.innerHeight / 2;
+
+let tx = x;
+let ty = y;
+
+let fuel = 100;
+let score = 0;
+let landed = false;
+
+/* ===== УПРАВЛЕНИЕ ===== */
+document.addEventListener("mousemove", (e) => {
+  tx = e.clientX;
+  ty = e.clientY;
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "1") switchRocket(0);
+  if (e.key === "2") switchRocket(1);
+  if (e.key === "3") switchRocket(2);
+
+  if (e.key === "e" && landed) {
+    passengerOut = true;
+    passenger.style.display = "block";
+  }
+});
+
+function switchRocket(i) {
+  currentRocket = i;
+  rocketNameEl.innerText = rockets[i].name;
+  rocket.style.background = rockets[i].color;
+}
+
+/* ===== ЛОГИКА ===== */
+function loop() {
+  const r = rockets[currentRocket];
+
+  x += (tx - x) * r.speed;
+  y += (ty - y) * r.speed;
+
+  rocket.style.left = x + "px";
+  rocket.style.top = y + "px";
+  rocket.style.background = r.color;
+
+  /* топливо */
+  fuel -= 0.02;
+  if (fuel < 0) fuel = 0;
+
+  /* сбор звёзд */
+  coins.forEach((c, i) => {
+    const cx = c.offsetLeft;
+    const cy = c.offsetTop;
+
+    const d = Math.hypot(x - cx, y - cy);
+
+    if (d < 25) {
+      c.remove();
+      coins.splice(i, 1);
+      score++;
+      fuel += 10;
+      spawnCoin();
+    }
+  });
+
+  /* планета + посадка */
+  const distPlanet = Math.hypot(x - planetPos.x, y - planetPos.y);
+
+  if (distPlanet < 60) {
+    landed = true;
+    x = planetPos.x;
+    y = planetPos.y - 70;
+  }
+
+  /* пассажир */
+  if (passengerOut) {
+    passenger.style.left = planetPos.x + 40 + "px";
+    passenger.style.top = planetPos.y + 40 + "px";
+  }
+
+  /* HUD */
+  scoreEl.innerText = score;
+  fuelEl.innerText = Math.floor(fuel);
+
+  requestAnimationFrame(loop);
+}
+
+switchRocket(0);
+loop();
+</script>
+
+</body>
+</html>
